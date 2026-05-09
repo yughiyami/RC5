@@ -1,0 +1,249 @@
+RC5 Encryption Algorithm
+Análisis técnico completo — Ronald Rivest, RSA Security (1994)
+Notación
+RC5-w/r/b   →   RC5-32/12/16 como configuración canónica
+Tipo
+Cifrado de bloque simétrico con estructura tipo Feistel generalizada
+Autor
+Ronald L. Rivest — RSA Security, publicado en 1994 (RFC 2040)
+1. Parámetros que definen su estructura
+RC5 es parametrizable en tres dimensiones ortogonales, lo que lo hace adaptable a distintos contextos de seguridad y hardware. La notación RC5-w/r/b identifica completamente cualquier instancia del algoritmo.
+Parámetro
+Símbolo
+Rango válido
+Valor estándar RC5-32/12/16
+Tamaño de palabra
+w
+16, 32, 64 bits
+32 bits (bloque = 64 bits)
+Número de rondas
+r
+0 – 255
+12 rondas (mín. seguro: 20)
+Longitud de clave
+b
+0 – 255 bytes
+16 bytes (128 bits)
+Tamaño de bloque
+2w
+32, 64, 128 bits
+64 bits
+Subclaves generadas
+2(r+1)
+2 – 512
+26 palabras
+Constantes mágicas
+Las constantes P y Q se derivan de las expansiones binarias del número áureo (φ) y del número de Euler (e), garantizando distribución pseudo-aleatoria:
+w
+P_w (odd(φ·2^w))
+Q_w (odd((e-2)·2^w))
+16 bits
+0xB7E1
+0x9E37
+32 bits
+0xB7E15163
+0x9E3779B9
+64 bits
+0xB7E151628AED2A6B
+0x9E3779B97F4A7C15
+2. Tipo de cifrado
+Clasificación general
+RC5 es un cifrado de bloque simétrico. Utiliza la misma clave secreta tanto para cifrar como para descifrar, operando sobre bloques de tamaño fijo de 2w bits.
+Su estructura interna es de tipo Feistel generalizado, también denominada estructura de media ronda: en cada ronda, una sola mitad del bloque se actualiza utilizando la otra como fuente de confusión, con adición de subclaves.
+Modos de operación compatibles
+RC5 puede operar en cualquiera de los modos estándar de cifrado de bloque:
+ECB (Electronic Codebook) — no recomendado para datos estructurados
+CBC (Cipher Block Chaining) — estándar para cifrado de archivos
+CFB / OFB (Feedback modes) — cifrado de flujo sobre bloque
+CTR (Counter Mode) — paralelizable, usado en TLS
+Características de diseño
+Minimalismo operacional: únicamente XOR, suma mod 2^w y rotación circular
+Rotaciones data-dependientes: el número de bits a rotar depende del valor de los datos, dificultando el criptoanálisis diferencial y lineal
+Clave de longitud variable: desde 0 hasta 2040 bits (255 bytes)
+Sin tablas S-Box precalculadas: resistente a ataques cache-timing
+3. Estructura funcional — Operaciones implementadas
+3.1  Operaciones primitivas
+Símbolo
+Operación
+Descripción
+⊕
+XOR
+OR exclusivo bit a bit. Operación base de la confusión.
+⊞
+Suma mod 2^w
+Adición modular. Para w=32: resultado & 0xFFFFFFFF.
+⊟
+Resta mod 2^w
+Inverso de la suma. Utilizado en el proceso de descifrado.
+rotl(x,n)
+Rotación izquierda
+Desplazamiento circular: (x<<n) | (x>>>(w-n)). n = B mod w.
+rotr(x,n)
+Rotación derecha
+Inverso de rotl. Solo en descifrado: (x>>>n) | (x<<(w-n)).
+3.2  Fase 1 — Expansión de clave (Key Schedule)
+Convierte la clave secreta K de b bytes en una tabla expandida S[] de 2(r+1) subclaves de w bits cada una.
+Paso A — Cargar clave en L[]:
+La clave se copia en un array L[] de palabras de w bits usando little-endian. Si b no es múltiplo de u=w/8, el último elemento se rellena con ceros.
+Paso B — Inicializar S[]:
+S[0] = P_w ; S[i] = (S[i-1] + Q_w) mod 2^w  para i = 1..2(r+1)-1
+Paso C — Mezcla iterativa:
+Se realizan 3·max(2(r+1), c) iteraciones mezclando S[] y L[] con rotaciones y sumas modulares, donde c = ⌈b/u⌉. Resultado: tabla S[] completamente derivada de la clave.
+3.3  Fase 2 — Cifrado
+Entrada: bloque de texto plano = (A, B) de w bits cada uno. La clave ya fue expandida en S[].
+Pre-whitening:
+A = A + S[0]  (mod 2^w)    ;    B = B + S[1]  (mod 2^w)
+Bucle principal (r rondas):
+for i = 1 to r:
+    A = rotl(A XOR B, B) + S[2i]      (mod 2^w)
+    B = rotl(B XOR A, A) + S[2i+1]    (mod 2^w)
+3.4  Fase 3 — Descifrado
+El descifrado es el proceso inverso, aplicando las operaciones en orden contrario y utilizando la misma tabla S[] expandida.
+Bucle inverso (de r hasta 1):
+for i = r downto 1:
+    B = rotr(B - S[2i+1], A) XOR A
+    A = rotr(A - S[2i],   B) XOR B
+Post-whitening (inverso del pre-whitening):
+B = B - S[1]  (mod 2^w)    ;    A = A - S[0]  (mod 2^w)
+4. Aplicaciones
+RC5 fue ampliamente adoptado durante los años 90 y 2000 por su eficiencia en hardware de la época y su flexibilidad paramétrica. Hoy está mayormente reemplazado por AES, aunque persiste en sistemas legados y embebidos.
+Contexto
+Uso específico
+RSA BSAFE Toolkit
+Suite criptográfica comercial de RSA Security. RC5 fue uno de sus algoritmos de bloque principales en los años 90-2000s, ampliamente desplegado en productos empresariales.
+Sistemas embebidos / IoT
+RC5-16 cabe en aproximadamente 200 bytes de código. Ideal para microcontroladores con RAM limitada (ESP32, AVR, ARM Cortex-M0) donde AES-NI no está disponible.
+VPN y SSL/TLS legados
+Versiones antiguas de OpenVPN, PPTP y handshakes TLS 1.0 incluían RC5 como suite de cifrado opcional. Hoy obsoleto en estos contextos.
+DRM y protección de assets
+Algunos sistemas de gestión de derechos digitales en videojuegos y multimedia de los años 2000 utilizaron RC5 para cifrar assets y ejecutables.
+distributed.net RC5-72
+El proyecto RC5-72 es uno de los mayores experimentos de cómputo distribuido para fuerza bruta sobre claves de 72 bits, activo desde 2002.
+Hardware Security Modules
+HSMs antiguos en sectores bancario y financiero siguen ejecutando RC5 para compatibilidad con protocolos legados que no han sido migrados a AES.
+5. Fortalezas y debilidades
+Fortalezas
+Debilidades
+✓  Diseño simple y verificable formalmente
+✗  Bloque 64 bits: vulnerable a Birthday Attack
+✓  Muy eficiente: solo XOR, rotación y suma
+✗  r < 12 es susceptible a ataques diferenciales
+✓  Altamente configurable (w, r, b ajustables)
+✗  Sin autenticación integrada — requiere AEAD
+✓  Footprint mínimo — ideal para embebidos
+✗  No certificado por NIST para nuevos sistemas
+✓  Rotaciones data-dependientes dificultan análisis
+✗  Susceptible a related-key attacks
+✓  Sin tablas lookup — resistente a ataques de caché
+✗  SWEET32: colisiones con >= 2^32 bloques cifrados
+✓  Más de 30 años de criptoanálisis publicado
+✗  No recomendado para protocolos TLS modernos
+Contexto de seguridad actual
+RC5-32/20/16 (20 rondas, clave 128 bits) permanece sin romper en la práctica mediante ataques conocidos. Sin embargo, dos factores lo descartan para nuevos sistemas modernos:
+Tamaño de bloque de 64 bits: el ataque SWEET32 (2016) demostró que cifrados de bloque de 64 bits son vulnerables a ataques de cumpleaños con suficiente tráfico (~64 GB en CTR/CBC). TLS 1.3 los ha prohibido.
+Ausencia de certificación NIST: AES es el estándar federal de EEUU (FIPS 197). RC5 nunca fue seleccionado ni certificado, lo que lo excluye de entornos regulados (bancario, gubernamental, salud).
+Recomendación: usar AES-256-GCM para nuevos desarrollos. RC5 solo si el contexto es un microcontrolador con menos de 2 KB de Flash y sin soporte de AES por hardware.
+6. Código de implementación
+Implementación completa de RC5-32/12/16 en Python — sin ninguna librería externa, fiel al paper original de Rivest (1994). Incluye expansión de clave, cifrado y descifrado.
+# RC5-32/12/16  -  Ronald Rivest, 1994
+# w=32 bits | r=12 rondas | b=16 bytes clave
+# Sin dependencias externas
+ 
+import struct
+ 
+W  = 32           # Tamano de palabra (bits)
+R  = 12           # Numero de rondas
+B  = 16           # Bytes de clave
+MOD = 1 << W      # 2^32
+MASK = MOD - 1    # 0xFFFFFFFF
+ 
+# Constantes magicas (fraccion aurea, numero e)
+P32 = 0xB7E15163
+Q32 = 0x9E3779B9
+ 
+def rotl(x, n):
+    n &= (W - 1)   # n mod 32
+    return ((x << n) | (x >> (W - n))) & MASK
+ 
+def rotr(x, n):
+    n &= (W - 1)
+    return ((x >> n) | (x << (W - n))) & MASK
+ 
+ 
+def key_expand(key: bytes) -> list:
+    """Fase 1: Expansion de clave -> tabla S de 2(r+1) subclaves."""
+    u = W // 8        # Bytes por palabra = 4
+    c = max(1, (len(key) + u - 1) // u)
+ 
+    # Cargar clave en array L[] de words
+    L = [0] * c
+    for i in range(len(key) - 1, -1, -1):
+        L[i // u] = ((L[i // u] << 8) + key[i]) & MASK
+ 
+    # Inicializar tabla S[] con constantes
+    t = 2 * (R + 1)   # 26 subclaves para r=12
+    S = [(P32 + Q32 * i) & MASK for i in range(t)]
+ 
+    # Mezcla iterativa - 3 * max(t, c) iteraciones
+    A = B_ = i = j = 0
+    for _ in range(3 * max(t, c)):
+        S[i] = rotl((S[i] + A + B_) & MASK, 3)
+        A    = S[i]
+        L[j] = rotl((L[j] + A + B_) & MASK, (A + B_) & MASK)
+        B_   = L[j]
+        i    = (i + 1) % t
+        j    = (j + 1) % c
+    return S
+ 
+ 
+def encrypt(plaintext: bytes, S: list) -> bytes:
+    """Cifra un bloque de 8 bytes (64 bits) con la tabla S."""
+    A, B_ = struct.unpack('<II', plaintext)
+ 
+    # Pre-whitening
+    A  = (A  + S[0]) & MASK
+    B_ = (B_ + S[1]) & MASK
+ 
+    for i in range(1, R + 1):
+        A  = (rotl(A  ^ B_, B_) + S[2 * i    ]) & MASK
+        B_ = (rotl(B_ ^ A,  A ) + S[2 * i + 1]) & MASK
+ 
+    return struct.pack('<II', A, B_)
+ 
+ 
+def decrypt(ciphertext: bytes, S: list) -> bytes:
+    """Descifra un bloque de 8 bytes con la misma tabla S."""
+    A, B_ = struct.unpack('<II', ciphertext)
+ 
+    for i in range(R, 0, -1):
+        B_ = rotr((B_ - S[2 * i + 1]) & MASK, A ) ^ A
+        A  = rotr((A  - S[2 * i    ]) & MASK, B_) ^ B_
+ 
+    # Post-whitening (inverso del pre-whitening)
+    B_ = (B_ - S[1]) & MASK
+    A  = (A  - S[0]) & MASK
+ 
+    return struct.pack('<II', A, B_)
+ 
+ 
+# -- Ejemplo de uso -------------------------------------------
+if __name__ == '__main__':
+    key   = b'mysecretkey12345'   # 16 bytes
+    block = b'hola!RC5'           # 8 bytes = 64 bits
+ 
+    S         = key_expand(key)
+    encrypted = encrypt(block, S)
+    decrypted = decrypt(encrypted, S)
+ 
+    print(f'Texto plano:  {block}')
+    print(f'Cifrado:      {encrypted.hex()}')
+    print(f'Descifrado:   {decrypted}')
+    assert decrypted == block, 'Error en round-trip'
+    print('OK Round-trip verificado')
+Notas de implementación
+La función rotl/rotr aplica n mod (w-1) antes de rotar, garantizando rotaciones dentro del rango [0, w-1].
+struct.pack('<II') empaqueta dos enteros de 32 bits en little-endian — el mismo byte-order que el paper original de Rivest.
+La mezcla en key_expand itera 3·max(2(r+1), c) veces para garantizar que cada subclave en S[] depende de todos los bytes de la clave.
+Para cifrar bloques mayores (mensajes largos), combinar con un modo de operación como CBC o CTR usando esta función encrypt() como primitiva.
+Referencia
+R. Rivest, "The RC5 Encryption Algorithm", Proceedings of Fast Software Encryption 1995, LNCS 1008, pp. 86-96. Springer-Verlag. RFC 2040 (October 1996).

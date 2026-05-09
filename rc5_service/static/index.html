@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RC5 Encryption Suite</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=JetBrains+Mono&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="bg-animated"></div>
+    <div class="container">
+        <header>
+            <div class="logo">RC5<span>Suite</span></div>
+            <p>Implementación pura del algoritmo simétrico parametrizable Rivest Cipher 5.</p>
+        </header>
+
+        <nav class="tabs">
+            <button class="tab-btn active" data-target="encrypt">Encriptar</button>
+            <button class="tab-btn" data-target="decrypt">Desencriptar</button>
+            <button class="tab-btn" data-target="docs">Documentación</button>
+        </nav>
+
+        <main>
+            <!-- Encrypt Section -->
+            <section id="encrypt" class="tab-content active glass-panel">
+                <h2>Cifrar Mensaje</h2>
+                <form id="encrypt-form">
+                    <div class="form-grid">
+                        <div class="input-group">
+                            <label>Word Size (w)</label>
+                            <select id="enc-w">
+                                <option value="16">16 bits</option>
+                                <option value="32" selected>32 bits</option>
+                                <option value="64">64 bits</option>
+                            </select>
+                        </div>
+                        <div class="input-group">
+                            <label>Rondas (r)</label>
+                            <input type="number" id="enc-r" value="20" min="0" max="255">
+                        </div>
+                        <div class="input-group">
+                            <label>Key Size (b)</label>
+                            <input type="number" id="enc-b" value="16" min="1" max="255">
+                        </div>
+                        <div class="input-group">
+                            <label>Modo</label>
+                            <select id="enc-mode">
+                                <option value="ecb">ECB (No seguro)</option>
+                                <option value="cbc" selected>CBC (Recomendado)</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="input-group">
+                        <label>Clave (Base64) <button type="button" class="btn-small" onclick="generateKey('enc')">Generar</button></label>
+                        <input type="text" id="enc-key" required placeholder="Clave en formato Base64">
+                    </div>
+
+                    <div class="input-group" id="enc-iv-group">
+                        <label>IV (Base64) <button type="button" class="btn-small" onclick="generateIV('enc')">Generar</button></label>
+                        <input type="text" id="enc-iv" placeholder="Vector de inicialización (Solo CBC)">
+                    </div>
+
+                    <div class="input-group">
+                        <label>Mensaje a encriptar</label>
+                        <textarea id="enc-plaintext" rows="4" required placeholder="Ingresa el texto aquí..."></textarea>
+                    </div>
+
+                    <button type="submit" class="btn-primary">Encriptar</button>
+                </form>
+
+                <div class="result-box" id="enc-result-box" style="display: none;">
+                    <h3>Resultado (Ciphertext Base64)</h3>
+                    <div class="code-copy">
+                        <code id="enc-result"></code>
+                        <button onclick="copyToClipboard('enc-result')">Copiar</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Decrypt Section -->
+            <section id="decrypt" class="tab-content glass-panel">
+                <h2>Descifrar Mensaje</h2>
+                <form id="decrypt-form">
+                    <div class="form-grid">
+                        <div class="input-group">
+                            <label>Word Size (w)</label>
+                            <select id="dec-w">
+                                <option value="16">16 bits</option>
+                                <option value="32" selected>32 bits</option>
+                                <option value="64">64 bits</option>
+                            </select>
+                        </div>
+                        <div class="input-group">
+                            <label>Rondas (r)</label>
+                            <input type="number" id="dec-r" value="20" min="0" max="255">
+                        </div>
+                        <div class="input-group">
+                            <label>Modo</label>
+                            <select id="dec-mode">
+                                <option value="ecb">ECB</option>
+                                <option value="cbc" selected>CBC</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="input-group">
+                        <label>Clave (Base64)</label>
+                        <input type="text" id="dec-key" required placeholder="Clave en formato Base64">
+                    </div>
+
+                    <div class="input-group" id="dec-iv-group">
+                        <label>IV (Base64)</label>
+                        <input type="text" id="dec-iv" placeholder="Vector de inicialización (Solo CBC)">
+                    </div>
+
+                    <div class="input-group">
+                        <label>Ciphertext (Base64)</label>
+                        <textarea id="dec-ciphertext" rows="4" required placeholder="Ingresa el texto cifrado aquí..."></textarea>
+                    </div>
+
+                    <button type="submit" class="btn-primary">Descifrar</button>
+                </form>
+
+                <div class="result-box" id="dec-result-box" style="display: none;">
+                    <h3>Resultado (Plaintext)</h3>
+                    <div class="code-copy">
+                        <code id="dec-result"></code>
+                        <button onclick="copyToClipboard('dec-result')">Copiar</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Documentation Section -->
+            <section id="docs" class="tab-content glass-panel">
+                <h2>Documentación RC5</h2>
+                <div id="docs-content" class="docs-grid">
+                    <div class="loader">Cargando documentación...</div>
+                </div>
+            </section>
+        </main>
+    </div>
+    
+    <div id="toast" class="toast"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+    <script>
+        mermaid.initialize({ startOnLoad: false, theme: 'dark' });
+    </script>
+    <script src="/static/script.js"></script>
+</body>
+</html>
